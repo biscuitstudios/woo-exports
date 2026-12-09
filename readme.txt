@@ -4,7 +4,7 @@ Tags: woocommerce, export, csv, xlsx, reports
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 8.2
-Stable tag: 0.19.3
+Stable tag: 0.19.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,13 @@ as-is, with no support. Forks welcome.
 3. Activate.
 
 == Changelog ==
+
+= 0.19.4 =
+* Change: Additional Information fields start unchecked on a new export, so
+  nothing is added to the file until you check it. Saved exports keep the
+  fields they were saved with.
+* Fix: the Additional Information checkboxes now line up with the middle of
+  their labels.
 
 = 0.19.3 =
 * Change: the Form Fields section in the export builder is now called

@@ -20,7 +20,7 @@
 	 * from the release after it lands. That is still every release after this
 	 * one.
 	 */
-	var SCRIPT_VERSION = '0.19.3';
+	var SCRIPT_VERSION = '0.19.4';
 
 	// Filter sections each report type should show.
 	var FILTERS_PER_TYPE = {
@@ -574,7 +574,6 @@
 		var formSelected  = parseKeys( $ff.attr( 'data-selected' ) );
 		var formOffered   = parseKeys( $ff.attr( 'data-offered' ) );
 		var formRendered  = null; // keys on screen; null until the first fetch lands
-		var formSeen      = {};   // keys this page has shown at least once
 		var formAvailable = false;
 		var formCount     = 0;    // forms in the last answer from PHP
 		var formTimer     = null;
@@ -649,10 +648,10 @@
 		}
 
 		function renderFormFields( forms ) {
-			// A report that has never been saved starts with every field ticked,
-			// as an import tool would. A saved one keeps exactly what was saved,
-			// and a field it has not seen before arrives unticked and marked New,
-			// so a scheduled file never changes shape on its own.
+			// Every field starts unchecked (Jason, December 9, 2026). A saved
+			// export keeps exactly what was saved, and a field it has not seen
+			// before arrives unchecked and marked New, so a scheduled file never
+			// changes shape on its own.
 			var isNew = ! $f.find( 'input[name="id"]' ).val();
 			var html  = '';
 			formRendered = [];
@@ -670,10 +669,6 @@
 				}
 				( form.fields || [] ).forEach( function ( field ) {
 					var key = String( field.key );
-					if ( isNew && ! formSeen[ key ] && formSelected.indexOf( key ) === -1 ) {
-						formSelected.push( key );
-					}
-					formSeen[ key ] = true;
 					formRendered.push( key );
 
 					var checked = formSelected.indexOf( key ) !== -1;

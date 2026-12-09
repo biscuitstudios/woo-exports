@@ -844,6 +844,11 @@
 	font-weight: 400;
 	color: #3c434a;
 }
+/* WordPress gives checkboxes a -4px top margin to sit them on a text
+   baseline. In this flex label it pulls the box above the text's center. */
+.wooex-form-field-check input[type="checkbox"] {
+	margin: 0;
+}
 .wooex-form-fields-empty {
 	margin: 0;
 	color: #646970;

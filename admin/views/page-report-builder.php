@@ -274,8 +274,8 @@ $download_url = ( $is_edit && ! empty( $r['id'] ) ) ? Wooex_Admin::download_url(
 					data-offered="<?php echo esc_attr( wp_json_encode( $form_fields_offered ) ); ?>"
 					style="display:none;"
 				>
-					<span class="wooex-field-label">Form Fields</span>
-					<p class="description">Checked fields are added after the other columns.</p>
+					<span class="wooex-field-label">Additional Information</span>
+					<p class="description">Based on the items selected above, additional information collected during checkout is available to add to the export. Checked fields are added after the other columns.</p>
 					<div class="wooex-form-fields-list" aria-live="polite"></div>
 				</div>
 

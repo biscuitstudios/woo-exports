@@ -4,7 +4,7 @@ Tags: woocommerce, export, csv, xlsx, reports
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 8.2
-Stable tag: 0.19.2
+Stable tag: 0.19.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,12 @@ as-is, with no support. Forks welcome.
 3. Activate.
 
 == Changelog ==
+
+= 0.19.3 =
+* Change: the Form Fields section in the export builder is now called
+  Additional Information, with a clearer description: based on the items
+  selected above, additional information collected during checkout is
+  available to add to the export.
 
 = 0.19.2 =
 * Change: a smaller download. The zip no longer includes the test suites, docs

@@ -4,7 +4,7 @@ Tags: woocommerce, export, csv, xlsx, reports
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 8.2
-Stable tag: 0.19.1
+Stable tag: 0.19.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,11 @@ as-is, with no support. Forks welcome.
 3. Activate.
 
 == Changelog ==
+
+= 0.19.2 =
+* Change: a smaller download. The zip no longer includes the test suites, docs
+  and tool settings that the bundled libraries bring with them, which nothing
+  on a site runs. The plugin itself is unchanged.
 
 = 0.19.1 =
 * Update: PhpSpreadsheet, the library that writes XLSX files, from 5.9.0 to

@@ -4,7 +4,7 @@ Tags: woocommerce, export, csv, xlsx, reports
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 8.2
-Stable tag: 0.19.0
+Stable tag: 0.19.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,12 @@ as-is, with no support. Forks welcome.
 3. Activate.
 
 == Changelog ==
+
+= 0.19.1 =
+* Update: PhpSpreadsheet, the library that writes XLSX files, from 5.9.0 to
+  5.12.0. It brings in one small new library of its own, phpoffice/wmf. The
+  server needs nothing new: the same PHP version and extensions as before.
+  What an export contains does not change.
 
 = 0.19.0 =
 * New: Orders exports can include answers from the Gravity Forms Product

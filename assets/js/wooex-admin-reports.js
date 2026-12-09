@@ -20,12 +20,12 @@
 	 * from the release after it lands. That is still every release after this
 	 * one.
 	 */
-	var SCRIPT_VERSION = '0.18.1';
+	var SCRIPT_VERSION = '0.19.0';
 
 	// Filter sections each report type should show.
 	var FILTERS_PER_TYPE = {
 		products:  [ 'cats', 'tags' ],
-		orders:    [ 'dates', 'statuses', 'customers', 'products', 'cats', 'tags', 'parents' ],
+		orders:    [ 'dates', 'statuses', 'customers', 'products', 'cats', 'tags', 'parents', 'form-fields' ],
 		customers: [ 'dates', 'statuses', 'customers' ],
 		attendees: [ 'dates', 'statuses', 'customers', 'products', 'cats', 'tags', 'parents' ],
 	};
@@ -458,8 +458,12 @@
 			var allowed = FILTERS_PER_TYPE[ type ] || [];
 			$f.find( '[data-filter]' ).each( function () {
 				var key = $( this ).data( 'filter' );
+				// Form Fields also depends on whether the add-on is active,
+				// which only the endpoint knows. It has its own toggle.
+				if ( 'form-fields' === key ) { return; }
 				$( this ).toggle( allowed.indexOf( key ) !== -1 );
 			} );
+			updateFormFieldsVisibility();
 			// Hide the cats+tags row wrapper when both children are hidden.
 			$f.find( '[data-filter-pair="cats-tags"]' ).each( function () {
 				var anyVisible = allowed.indexOf( 'cats' ) !== -1 || allowed.indexOf( 'tags' ) !== -1;
@@ -551,6 +555,181 @@
 			$gated.find( 'input, select, textarea' ).prop( 'disabled', ! active );
 		}
 
+		// ============================================================
+		// Form Fields: Gravity Forms answers as extra Orders columns
+		// ============================================================
+		//
+		// The list is fetched from PHP, which asks the Product Add-Ons plugin
+		// which form each product uses. It is fetched again whenever the
+		// product, category or tag filter changes, because those decide which
+		// forms are in play.
+		//
+		// The selection lives in `formSelected`, not in the checkboxes, so it
+		// survives a re-render and is still sent on save while a fetch is in
+		// flight or when the add-on is not active on this site. Reading it from
+		// the DOM instead would save an empty list in both cases and untick
+		// every field without anyone choosing that.
+		var $ff           = $f.find( '.wooex-form-fields' );
+		var $ffList       = $ff.find( '.wooex-form-fields-list' );
+		var formSelected  = parseKeys( $ff.attr( 'data-selected' ) );
+		var formOffered   = parseKeys( $ff.attr( 'data-offered' ) );
+		var formRendered  = null; // keys on screen; null until the first fetch lands
+		var formSeen      = {};   // keys this page has shown at least once
+		var formAvailable = false;
+		var formCount     = 0;    // forms in the last answer from PHP
+		var formTimer     = null;
+
+		// Preview state the Form Fields boxes need. Declared here, above the
+		// box handler that reads them; the preview code further down sets them.
+		var previewShown      = false; // a successful preview is on screen
+		var previewRerunTimer = null;
+		var previewXhr        = null;
+		var formReq       = null;
+
+		function parseKeys( raw ) {
+			try {
+				var v = JSON.parse( raw || '[]' );
+				return Array.isArray( v ) ? v.map( String ) : [];
+			} catch ( e ) {
+				return [];
+			}
+		}
+
+		function isOrdersType() {
+			return 'orders' === $f.find( 'select[name="type"]' ).val();
+		}
+
+		// Shown only once the export is narrowed to some products (picked
+		// directly, or by category or tag), or when it already has fields
+		// checked. A store can have ten or more forms, so listing every one on
+		// every Orders export would bury the rest of the builder.
+		function hasProductFilter() {
+			return collectArray( 'product_ids' ).length > 0
+				|| collectArray( 'product_cat_ids' ).length > 0
+				|| collectArray( 'product_tag_ids' ).length > 0;
+		}
+
+		function updateFormFieldsVisibility() {
+			$ff.toggle( formAvailable && isOrdersType() && ( formCount > 0 || hasProductFilter() ) );
+		}
+
+		function loadFormFields() {
+			clearTimeout( formTimer );
+			formTimer = setTimeout( function () {
+				if ( formReq ) { formReq.abort(); }
+				$ff.addClass( 'is-refreshing' );
+				formReq = $.post( W.ajax_url, {
+					action:      'wooex_form_fields',
+					_ajax_nonce: W.nonce,
+					filters:     collectFilters(),
+				} )
+					.done( function ( res ) {
+						if ( ! res || ! res.success ) {
+							$ffList.html( '<p class="wooex-form-fields-empty">Could not load the form fields.</p>' );
+							return;
+						}
+						formAvailable = !! res.data.available;
+						// Without the add-on there is nothing to render, and
+						// rendering an empty list would mark every saved key
+						// as gone. Leave the selection exactly as saved.
+						if ( formAvailable ) {
+							formCount = ( res.data.forms || [] ).length;
+							renderFormFields( res.data.forms || [] );
+						}
+						updateFormFieldsVisibility();
+					} )
+					.fail( function ( xhr, status ) {
+						if ( 'abort' === status ) { return; }
+						$ffList.html( '<p class="wooex-form-fields-empty">Could not load the form fields.</p>' );
+					} )
+					.always( function () {
+						$ff.removeClass( 'is-refreshing' );
+					} );
+			}, 250 );
+		}
+
+		function renderFormFields( forms ) {
+			// A report that has never been saved starts with every field ticked,
+			// as an import tool would. A saved one keeps exactly what was saved,
+			// and a field it has not seen before arrives unticked and marked New,
+			// so a scheduled file never changes shape on its own.
+			var isNew = ! $f.find( 'input[name="id"]' ).val();
+			var html  = '';
+			formRendered = [];
+
+			if ( ! forms.length ) {
+				$ffList.html( '<p class="wooex-form-fields-empty">No Gravity Forms are attached to the products in this export.</p>' );
+				return;
+			}
+
+			forms.forEach( function ( form ) {
+				html += '<fieldset class="wooex-form-fields-form">'
+					+ '<legend>' + escapeHtml( form.title ) + '</legend>';
+				if ( form.not_matched ) {
+					html += '<p class="description">Not used by the products picked above. Shown because fields from it are checked.</p>';
+				}
+				( form.fields || [] ).forEach( function ( field ) {
+					var key = String( field.key );
+					if ( isNew && ! formSeen[ key ] && formSelected.indexOf( key ) === -1 ) {
+						formSelected.push( key );
+					}
+					formSeen[ key ] = true;
+					formRendered.push( key );
+
+					var checked = formSelected.indexOf( key ) !== -1;
+					var fresh   = ! isNew && formOffered.indexOf( key ) === -1;
+					html += '<label class="wooex-form-field-check">'
+						+ '<input type="checkbox" name="form_fields[]" value="' + escapeHtml( key ) + '"' + ( checked ? ' checked' : '' ) + ' /> '
+						+ escapeHtml( field.label )
+						+ ( fresh ? ' <span class="wooex-badge-new">New</span>' : '' )
+						+ '</label>';
+				} );
+				html += '</fieldset>';
+			} );
+
+			$ffList.html( html );
+		}
+
+		$ff.on( 'change', 'input[name="form_fields[]"]', function () {
+			var key = String( $( this ).val() );
+			var at  = formSelected.indexOf( key );
+			if ( this.checked && at === -1 ) { formSelected.push( key ); }
+			if ( ! this.checked && at !== -1 ) { formSelected.splice( at, 1 ); }
+			// A preview on screen reruns by itself, so the table never shows
+			// columns that no longer match the boxes. Debounced so checking
+			// several fields in a row runs one query, not one per click.
+			// Jason's call, December 9, 2026.
+			if ( previewShown ) {
+				clearTimeout( previewRerunTimer );
+				previewRerunTimer = setTimeout( runPreview, 600 );
+			}
+		} );
+
+		// The columns follow the order on screen, form by form, not the order
+		// the boxes were checked in.
+		//
+		// Once PHP has answered, a checked key that is not on screen belongs to
+		// a field or form that was deleted (PHP lists every form a checked key
+		// belongs to, matched or not), so it is dropped here and the next save
+		// clears it. Until PHP answers, or when the add-on is inactive, the
+		// saved list goes back untouched.
+		function collectFormFields() {
+			if ( null === formRendered ) {
+				return { selected: formSelected.slice(), offered: formOffered.slice() };
+			}
+			var ordered = formRendered.filter( function ( k ) { return formSelected.indexOf( k ) !== -1; } );
+			var offered = formRendered.slice();
+			formOffered.forEach( function ( k ) {
+				if ( offered.indexOf( k ) === -1 ) { offered.push( k ); }
+			} );
+			return { selected: ordered, offered: offered };
+		}
+
+		$f.find( '#wooex-field-product-ids, #wooex-field-product-cat-ids, #wooex-field-product-tag-ids' )
+			.on( 'change', loadFormFields );
+
+		loadFormFields();
+
 		updateFilterVisibility();
 		updateCustomDates();
 		updateDayStart();
@@ -587,14 +766,23 @@
 			$f.on( 'select2:select select2:unselect select2:clear', 'select', markDirty );
 		}, 0 );
 
-		$( window ).on( 'beforeunload.warDirty', function () {
-			if ( isDirty ) return WARN_MSG;
-		} );
-
-		$( '.wooex-builder-header' ).on( 'click', '.wooex-back, .wooex-cancel-btn', function ( e ) {
-			if ( isDirty && ! window.confirm( WARN_MSG + '\n\nLeave this page?' ) ) {
-				e.preventDefault();
-			}
+		// The browser's own "Leave site?" box, the one the WordPress post
+		// editor shows, for every way off the page: the admin menu, Back,
+		// Cancel, a reload, closing the tab. Browsers ignore the message text
+		// and show their own wording. Both halves are needed: preventDefault()
+		// is the current standard, returnValue is what older Safari and Chrome
+		// read. A browser only shows the box once the page has had a click or a
+		// keypress, which any edit is.
+		//
+		// Back and Cancel used to run a window.confirm() of their own first.
+		// Choosing to leave there then hit this box as well, so one click asked
+		// twice. They are plain links now and get this box like everything else.
+		// Jason, December 9, 2026.
+		window.addEventListener( 'beforeunload', function ( e ) {
+			if ( ! isDirty ) { return; }
+			e.preventDefault();
+			e.returnValue = WARN_MSG;
+			return WARN_MSG;
 		} );
 
 		function showError( msg ) {
@@ -644,7 +832,23 @@
 		// Review Report — inline preview of the data layer query
 		// ============================================================
 
-		var $previewDl = $f.find( '.wooex-preview-download-btn' );
+		var $previewDl  = $f.find( '.wooex-preview-download-btn' );
+		var $emailBtn   = $f.find( '.wooex-email-export-btn' );
+		var $reviewBox  = $f.find( '.wooex-review-box' );
+		var $reviewOut  = $f.find( '.wooex-review-results' );
+		var $reviewStat = $f.find( '.wooex-review-status' );
+		var $reviewLoad = $f.find( '.wooex-review-loading' );
+		var $reviewHold = $f.find( '.wooex-review-placeholder' );
+		var $againBtn   = $f.find( '.wooex-review-again-btn' );
+
+		// Download and Email Export are enabled only while a preview is valid
+		// for the settings on screen. Download also needs rows to download; an
+		// emailed empty export is deliberate (see Wooex_Mailer::send()), so
+		// Email Export does not.
+		function setPreviewReady( ready, count ) {
+			$previewDl.prop( 'disabled', ! ( ready && count > 0 ) );
+			$emailBtn.prop( 'disabled', ! ready );
+		}
 
 		// The last preview that is still valid for what is on the form. The
 		// Email Export dialog repeats it, so you are not sending a count you
@@ -654,13 +858,28 @@
 		var lastPreview = null;
 
 		$f.on( 'click', '.wooex-review-btn', function () {
-			var $btn = $( this );
-			var $out = $f.find( '.wooex-review-results' );
-			var orig = $btn.text();
+			clearTimeout( previewRerunTimer );
+			runPreview();
+		} );
 
-			$btn.prop( 'disabled', true ).text( 'Running…' );
-			$previewDl.hide();
-			$out.show().html( '<p><em>Running query…</em></p>' );
+		function runPreview() {
+			var $btn = $f.find( '.wooex-review-btn' );
+			var $out = $reviewOut;
+
+			// A newer run replaces one still in flight, so a slow answer for
+			// the old boxes cannot land on top of the new one.
+			if ( previewXhr ) {
+				previewXhr.abort();
+			}
+
+			// The box stays where it is and the spinner sits over whatever it
+			// held: the first button, or the last results, dimmed.
+			$btn.prop( 'disabled', true );
+			setPreviewReady( false, 0 );
+			$reviewHold.prop( 'hidden', true );
+			$reviewLoad.prop( 'hidden', false );
+			$reviewBox.addClass( 'is-loading' );
+			$reviewStat.addClass( 'is-refreshing' );
 
 			var payload = {
 				action:      'wooex_review_report',
@@ -674,12 +893,14 @@
 				schedule:    collectSchedule(),
 			};
 
-			$.post( W.ajax_url, payload )
+			var xhr = previewXhr = $.post( W.ajax_url, payload );
+			xhr
 				.done( function ( res ) {
 					if ( ! res || ! res.success ) {
 						lastPreview = null;
+						previewShown = false;
 						var errMsg = res && res.data && res.data.message ? res.data.message : 'Preview failed.';
-						$out.html( '<div class="notice notice-error inline"><p>' + escapeHtml( errMsg ) + '</p></div>' );
+						showPreviewError( errMsg );
 						return;
 					}
 					lastPreview = {
@@ -687,12 +908,15 @@
 						label: res.data.label || 'records',
 					};
 					renderReviewResults( $out, res.data );
-					if ( ( res.data.count || 0 ) > 0 ) {
-						$previewDl.show();
-					}
+					previewShown = true;
+					setPreviewReady( true, res.data.count || 0 );
 				} )
 				.fail( function ( xhr ) {
+					if ( xhr && 'abort' === xhr.statusText ) {
+						return; // Replaced by a newer run, which owns the pane.
+					}
 					lastPreview = null;
+					previewShown = false;
 					var msg = 'Network error.';
 					// Try to pull a useful message out of the response body —
 					// the shutdown handler returns JSON for fatals, but if PHP
@@ -713,12 +937,29 @@
 							msg = 'Request timed out. Try a narrower date range.';
 						}
 					}
-					$out.html( '<div class="notice notice-error inline"><p>' + escapeHtml( msg ) + '</p></div>' );
+					showPreviewError( msg );
 				} )
 				.always( function () {
-					$btn.prop( 'disabled', false ).text( orig );
+					if ( previewXhr !== xhr ) {
+						return; // A newer run is still going; leave the button busy.
+					}
+					previewXhr = null;
+					$btn.prop( 'disabled', false );
+					$reviewLoad.prop( 'hidden', true );
+					$reviewBox.removeClass( 'is-loading' );
+					$reviewStat.removeClass( 'is-refreshing' );
 				} );
-		} );
+		}
+
+		// An error replaces the results in the box. The bar's Preview Export
+		// shows so it can be run again; Download and Email Export stay off.
+		function showPreviewError( msg ) {
+			$reviewStat.empty();
+			$reviewBox.removeClass( 'is-empty' );
+			$reviewOut.prop( 'hidden', false )
+				.html( '<div class="notice notice-error inline"><p>' + escapeHtml( msg ) + '</p></div>' );
+			$againBtn.prop( 'hidden', false );
+		}
 
 		// Re-edit invalidates the previewed data — force a fresh preview before
 		// the user can download.
@@ -733,7 +974,7 @@
 				+ '#wooex-field-frequency, #wooex-field-time, #wooex-field-dom, '
 				+ '#wooex-field-active, input[name="days[]"]',
 			function () {
-				$previewDl.hide();
+				setPreviewReady( false, 0 );
 				lastPreview = null;
 			}
 		);
@@ -838,28 +1079,35 @@
 			// response that predates the field.
 			var label = String( data.label || 'records' ).toLowerCase();
 
-			var html = '<p><strong>' + count + '</strong> ' + escapeHtml( label );
-			if ( 'undefined' !== typeof time ) html += ' in ' + time + 's';
-			html += '.</p>';
+			var stat = '<p class="wooex-review-count"><strong>' + count + '</strong> ' + escapeHtml( label );
+			if ( 'undefined' !== typeof time ) stat += ' in ' + time + 's';
+			stat += '.</p>';
 
 			// Say which window produced these rows. For a scheduled report that
 			// is the next run's window, not this minute's, so name the moment
 			// too rather than leaving the reader to guess.
 			if ( data.range ) {
-				html += '<p class="wooex-review-range">'
+				stat += '<p class="wooex-review-range">'
 					+ ( data.range_at
 						? 'At the next run (' + escapeHtml( data.range_at ) + ') this covers: '
 						: 'Covering: ' )
 					+ '<strong>' + escapeHtml( data.range ) + '</strong></p>';
 			}
 
+			$reviewStat.html( stat );
+			$againBtn.prop( 'hidden', false );
+			$out.prop( 'hidden', false );
+
+			// No rows: the box keeps its empty look and says so in the middle.
 			if ( ! rows.length ) {
-				$out.html( html );
+				$reviewBox.addClass( 'is-empty' );
+				$out.html( '<p class="wooex-review-none">No ' + escapeHtml( label ) + ' match these settings.</p>' );
 				return;
 			}
+			$reviewBox.removeClass( 'is-empty' );
 
 			var headers = Object.keys( rows[0] );
-			html += '<div class="wooex-review-table-wrap"><table class="widefat striped"><thead><tr>';
+			var html = '<div class="wooex-review-table-wrap"><table class="widefat striped"><thead><tr>';
 			headers.forEach( function ( h ) { html += '<th>' + escapeHtml( h ) + '</th>'; } );
 			html += '</tr></thead><tbody>';
 			rows.forEach( function ( r ) {
@@ -904,6 +1152,11 @@
 				product_cat_ids: collectArray( 'product_cat_ids' ),
 				product_tag_ids: collectArray( 'product_tag_ids' ),
 				parent_post_ids: collectArray( 'parent_post_ids' ),
+				// Column choices, carried in filters for the reason given in
+				// Wooex_Data_Gravity_Forms. Sent even for other export types,
+				// so switching type and back does not lose them.
+				form_fields:         collectFormFields().selected,
+				form_fields_offered: collectFormFields().offered,
 			};
 		}
 
@@ -941,6 +1194,12 @@
 						$f.find( 'input[name="id"]' ).val( res.data.id );
 						flash( 'success', res.data.message || 'Saved.' );
 						clearDirty();
+
+						// What was just saved as offered is what the next render
+						// compares against, so the New badges clear on save
+						// rather than on the next page load.
+						formOffered = payload.filters.form_fields_offered.slice();
+						if ( null !== formRendered ) { loadFormFields(); }
 
 						if ( wasNew && window.history && window.history.replaceState ) {
 							var url = new URL( window.location.href );

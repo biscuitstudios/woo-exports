@@ -812,24 +812,162 @@
 	margin: 0;
 }
 
-/* Review / Preview area inside Filters card */
+/* Form Fields: Gravity Forms answers offered as extra Orders columns.
+   One fieldset per form, the same checkbox treatment as the days grid. */
+.wooex-form-fields .description {
+	margin: 0 0 8px;
+}
+.wooex-form-fields.is-refreshing .wooex-form-fields-list {
+	opacity: 0.45;
+}
+.wooex-form-fields-form {
+	margin: 0 0 12px;
+	padding: 12px 16px;
+	border: 1px solid #e2e4e7;
+	border-radius: 4px;
+	background: #fff;
+}
+.wooex-form-fields-form legend {
+	padding: 0 4px;
+	font-weight: 600;
+	color: #1e1e1e;
+}
+.wooex-form-fields-form .description {
+	margin: 0 0 8px;
+	font-style: italic;
+}
+.wooex-form-field-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 4px 18px 4px 0;
+	font-weight: 400;
+	color: #3c434a;
+}
+.wooex-form-fields-empty {
+	margin: 0;
+	color: #646970;
+}
+/* A field the saved export has not been offered before. Unticked by default. */
+.wooex-badge-new {
+	display: inline-block;
+	padding: 1px 6px;
+	border-radius: 999px;
+	background: #f0f6fc;
+	color: #0a4b78;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.6;
+}
+
+/* Review / Preview area inside Filters card.
+
+   A bar (what the last preview found on the left, its buttons on the right)
+   over a box. The box holds the first Preview Export button, then the
+   results, and the spinner sits over either while a query runs, so the box
+   never collapses or jumps. Its min-height is about four table rows. */
 .wooex-review-area {
 	margin-top: 24px;
 	padding-top: 20px;
 	border-top: 1px solid #e2e4e7;
 }
-.wooex-review-area .wooex-preview-download-btn {
-	margin-left: 6px;
+/* WordPress gives .button display:inline-block, which beats the browser's own
+   [hidden] rule, so a hidden button would still show. */
+.wooex-review-area [hidden] {
+	display: none !important;
 }
-.wooex-review-results {
-	margin-top: 16px;
+.wooex-review-bar {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 16px;
+	min-height: 32px;
+	margin-bottom: 12px;
 }
+.wooex-review-status {
+	min-width: 0;
+}
+.wooex-review-status p {
+	margin: 0;
+}
+.wooex-review-status .wooex-review-range {
+	margin-top: 4px;
+}
+.wooex-review-status.is-refreshing {
+	opacity: 0.45;
+}
+.wooex-review-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 6px;
+	flex-shrink: 0;
+}
+.wooex-review-box {
+	position: relative;
+	min-height: 184px;
+	border-radius: 4px;
+}
+.wooex-review-box.is-empty {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #f6f7f7;
+	box-shadow: 0 0 0 1px #dcdcde;
+}
+.wooex-review-box.is-empty .wooex-review-results {
+	text-align: center;
+}
+.wooex-review-none {
+	margin: 0;
+	color: #646970;
+}
+.wooex-review-box.is-loading .wooex-review-results {
+	opacity: 0.35;
+}
+
+/* The spinner, over whatever the box holds. A ring with a fading tail in
+   WordPress admin blue, turning once every 0.9s. */
+.wooex-review-loading {
+	position: absolute;
+	inset: 0;
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	border-radius: 4px;
+	color: #3c434a;
+	font-size: 13px;
+}
+.wooex-review-box:not(.is-empty) .wooex-review-loading {
+	background: rgba(255, 255, 255, 0.6);
+}
+.wooex-spinner {
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	background: conic-gradient(from 0deg, rgba(34, 113, 177, 0) 0deg, rgba(34, 113, 177, 0.15) 60deg, #2271b1 330deg, #2271b1 360deg);
+	-webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+	mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
+	animation: wooex-spin 0.9s linear infinite;
+}
+@keyframes wooex-spin {
+	to { transform: rotate(360deg); }
+}
+/* With reduced motion the ring holds still and the words carry it. */
+@media (prefers-reduced-motion: reduce) {
+	.wooex-spinner {
+		animation: none;
+	}
+}
+
 .wooex-review-table-wrap {
 	overflow-x: auto;
 	background: #fff;
 	border-radius: 4px;
 	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.1);
-	margin-top: 12px;
 }
 .wooex-review-table-wrap table {
 	margin: 0;
@@ -937,8 +1075,5 @@
 	border-top: 1px solid #e2e4e7;
 }
 
-/* The builder's Email Export button sits third in the row, after Preview
-   Export and the Download that appears beside it. */
-.wooex-review-area .wooex-email-export-btn {
-	margin-left: 6px;
-}
+/* The builder's Email Export button sits last in the preview bar, spaced by
+   the bar's own gap. */

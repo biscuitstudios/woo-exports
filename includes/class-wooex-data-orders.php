@@ -50,6 +50,7 @@ class Wooex_Data_Orders {
 
 		$rows    = [];
 		$skipped = 0;
+		$form    = null; // Gravity Forms columns, resolved on the first row.
 		foreach ( (array) $order_ids as $order_id ) {
 			try {
 				$order = wc_get_order( $order_id );
@@ -60,7 +61,7 @@ class Wooex_Data_Orders {
 					$skipped++;
 					continue;
 				}
-				$rows[] = self::format_row( $order );
+				$rows[] = self::with_form_fields( self::format_row( $order ), $order, $filters, $form );
 				unset( $order ); // WC_Order has circular refs; help the GC release it.
 			} catch ( \Throwable $e ) {
 				$skipped++;
@@ -113,12 +114,13 @@ class Wooex_Data_Orders {
 		$total  = is_object( $result ) ? (int) ( $result->total ?? 0 ) : 0;
 
 		$rows = [];
+		$form = null;
 		foreach ( $orders as $order ) {
 			if ( ! ( $order instanceof \WC_Order ) ) {
 				continue; // skip refunds, as in get()
 			}
 			try {
-				$rows[] = self::format_row( $order );
+				$rows[] = self::with_form_fields( self::format_row( $order ), $order, $filters, $form );
 			} catch ( \Throwable $e ) {
 				error_log(
 					sprintf(
@@ -268,6 +270,29 @@ class Wooex_Data_Orders {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Append the ticked Gravity Forms columns after the core columns.
+	 *
+	 * Shared by get() and get_paginated(), so the file and the Preview pane
+	 * cannot disagree about which form columns a row carries. The columns are
+	 * resolved once per run, on the first row, because resolving them needs the
+	 * core headers (a form field may not overwrite one) and reads each form.
+	 *
+	 * @param array|null $columns By reference: null until the first row resolves it.
+	 */
+	private static function with_form_fields( array $row, $order, array $filters, ?array &$columns ): array {
+		if ( null === $columns ) {
+			$columns = Wooex_Data_Gravity_Forms::columns(
+				(array) ( $filters['form_fields'] ?? [] ),
+				array_keys( $row )
+			);
+		}
+		if ( empty( $columns ) ) {
+			return $row;
+		}
+		return $row + Wooex_Data_Gravity_Forms::values_for_order( $order, $columns );
 	}
 
 	private static function format_row( $order ): array {

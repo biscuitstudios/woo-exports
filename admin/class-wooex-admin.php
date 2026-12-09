@@ -45,6 +45,7 @@ class Wooex_Admin {
 		add_action( 'wp_ajax_wooex_search_parent_posts', [ $this, 'ajax_search_parent_posts' ] );
 		add_action( 'wp_ajax_wooex_search_customers',    [ $this, 'ajax_search_customers' ] );
 		add_action( 'wp_ajax_wooex_search_products',     [ $this, 'ajax_search_products' ] );
+		add_action( 'wp_ajax_wooex_form_fields',         [ $this, 'ajax_form_fields' ] );
 
 		add_action( 'admin_post_wooex_download_report',  [ $this, 'handle_download_report' ] );
 		add_action( 'admin_post_wooex_download_preview', [ $this, 'handle_download_preview' ] );
@@ -1000,6 +1001,41 @@ class Wooex_Admin {
 		exit;
 	}
 
+	/**
+	 * The Gravity Forms the builder should offer as extra columns, for the
+	 * product filters currently on the form.
+	 *
+	 * A form that a ticked field belongs to is always included, even when the
+	 * current filters would not find it (the product was taken out of the
+	 * filter, or the form was detached from the product since). Leaving it out
+	 * would untick the field on the next save without anyone choosing that.
+	 */
+	public function ajax_form_fields(): void {
+		$this->guard();
+
+		if ( ! Wooex_Data_Gravity_Forms::is_available() ) {
+			wp_send_json_success( [ 'available' => false, 'forms' => [] ] );
+		}
+
+		$filters = $this->sanitize_filters( $_POST['filters'] ?? [] );
+		$forms   = Wooex_Data_Gravity_Forms::forms_for_filters( $filters );
+
+		$found = array_column( $forms, 'id' );
+		$extra = [];
+		foreach ( $filters['form_fields'] as $key ) {
+			$form_id = (int) strtok( $key, ':' );
+			if ( ! in_array( $form_id, $found, true ) ) {
+				$extra[ $form_id ] = $form_id;
+			}
+		}
+		foreach ( Wooex_Data_Gravity_Forms::describe_forms( array_values( $extra ) ) as $form ) {
+			$form['not_matched'] = true;
+			$forms[]             = $form;
+		}
+
+		wp_send_json_success( [ 'available' => true, 'forms' => $forms ] );
+	}
+
 	public function ajax_toggle_active(): void {
 		$this->guard();
 		$id     = sanitize_text_field( wp_unslash( $_POST['id'] ?? '' ) );
@@ -1075,6 +1111,10 @@ class Wooex_Admin {
 			'product_cat_ids' => $this->ints( $raw['product_cat_ids'] ?? [] ),
 			'product_tag_ids' => $this->ints( $raw['product_tag_ids'] ?? [] ),
 			'parent_post_ids' => $this->ints( $raw['parent_post_ids'] ?? [] ),
+			// Column choices, not filters. See Wooex_Data_Gravity_Forms for why
+			// they ride along in here.
+			'form_fields'         => Wooex_Data_Gravity_Forms::clean_keys( $raw['form_fields'] ?? [] ),
+			'form_fields_offered' => Wooex_Data_Gravity_Forms::clean_keys( $raw['form_fields_offered'] ?? [] ),
 		];
 	}
 

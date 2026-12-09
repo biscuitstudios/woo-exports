@@ -4,7 +4,7 @@ Tags: woocommerce, export, csv, xlsx, reports
 Requires at least: 6.3
 Tested up to: 7.0
 Requires PHP: 8.2
-Stable tag: 0.18.1
+Stable tag: 0.19.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -25,6 +25,40 @@ as-is, with no support. Forks welcome.
 3. Activate.
 
 == Changelog ==
+
+= 0.19.0 =
+* New: Orders exports can include answers from the Gravity Forms Product
+  Add-Ons plugin. Once products are picked (directly, or by category or tag),
+  the builder shows a Form Fields section listing the forms those products
+  use. Check a field and it becomes a column after the standard ones, in the
+  file, the Preview pane and the emailed export. With no products picked the
+  section stays hidden, so a store with many forms does not list them all.
+* When a preview is showing, checking or unchecking a form field reruns it,
+  so the table always matches the boxes.
+* Change: the preview area is a box from the start, with Preview Export in
+  it. The count of what the preview found sits above the box on the left, and
+  Download and Email Export on the right. Both stay grayed out until a preview
+  has run, and gray out again when a setting changes. Download also stays
+  grayed out when the preview found nothing; Email Export does not, because an
+  empty export is still worth sending.
+* Fix: leaving the builder with unsaved changes now asks once, in the
+  browser's standard "Leave site?" box, however you leave. Back and Cancel
+  used to show a box of their own first, and choosing to leave there brought
+  up the browser's box as well.
+* New: a spinner in the box while a preview query runs. On a rerun it sits
+  over the last results, which stay in place, dimmed.
+* One row per order, as before. An order with more than one form line joins
+  each column's answers with " | ", in line order, the same way the Items column
+  does.
+* Columns are tied to the form and field ID, not the label, so renaming a field
+  keeps its column. The header is the field's current label, with the form name
+  added when two checked fields share a label or a label matches a standard
+  column. A field or form deleted since (or in the Gravity Forms trash) drops
+  out of the export, and the next save clears it from the export.
+* A saved export keeps exactly the fields it was saved with. A field added to
+  the form later shows unchecked and marked New, so a scheduled file never
+  changes shape on its own. A new export starts with every field checked.
+  Exports saved before this version start with none checked and export as before.
 
 = 0.18.1 =
 * Security hardening: the updater now pins its download URL to this plugin's

@@ -258,11 +258,54 @@ $download_url = ( $is_edit && ! empty( $r['id'] ) ) ? Wooex_Admin::download_url(
 					<p class="description">Events, pages, posts, or any CPT the tickets are attached to.</p>
 				</div>
 
+				<?php
+				// Rendered on every site, even without Gravity Forms, because
+				// it carries the saved selection. The script hides it when the
+				// endpoint says the add-on is not active, and still sends the
+				// saved keys back on save, so deactivating the add-on for an
+				// afternoon does not quietly untick every field.
+				$form_fields_selected = Wooex_Data_Gravity_Forms::clean_keys( $f['form_fields'] ?? [] );
+				$form_fields_offered  = Wooex_Data_Gravity_Forms::clean_keys( $f['form_fields_offered'] ?? [] );
+				?>
+				<div
+					class="wooex-field wooex-form-fields"
+					data-filter="form-fields"
+					data-selected="<?php echo esc_attr( wp_json_encode( $form_fields_selected ) ); ?>"
+					data-offered="<?php echo esc_attr( wp_json_encode( $form_fields_offered ) ); ?>"
+					style="display:none;"
+				>
+					<span class="wooex-field-label">Form Fields</span>
+					<p class="description">Checked fields are added after the other columns.</p>
+					<div class="wooex-form-fields-list" aria-live="polite"></div>
+				</div>
+
+				<?php
+				// The preview. A bar above (what the last preview found, and
+				// what you can do with it) and a box below that holds, in turn,
+				// the first Preview Export button, a spinner while a query runs,
+				// and the results. Download and Email Export stay disabled until
+				// a preview has run for the settings on screen, and go back to
+				// disabled when a setting changes. The script drives all of it.
+				?>
 				<div class="wooex-review-area">
-					<button type="button" class="button wooex-review-btn">Preview Export</button>
-					<button type="button" class="button wooex-preview-download-btn" style="display:none;">Download</button>
-					<button type="button" class="button wooex-email-export-btn" data-source="builder">Email Export</button>
-					<div class="wooex-review-results" style="display:none;"></div>
+					<div class="wooex-review-bar">
+						<div class="wooex-review-status" aria-live="polite"></div>
+						<div class="wooex-review-actions">
+							<button type="button" class="button wooex-review-btn wooex-review-again-btn" hidden>Preview Export</button>
+							<button type="button" class="button wooex-preview-download-btn" disabled>Download</button>
+							<button type="button" class="button wooex-email-export-btn" data-source="builder" disabled>Email Export</button>
+						</div>
+					</div>
+					<div class="wooex-review-box is-empty">
+						<div class="wooex-review-placeholder">
+							<button type="button" class="button wooex-review-btn">Preview Export</button>
+						</div>
+						<div class="wooex-review-results" hidden></div>
+						<div class="wooex-review-loading" role="status" hidden>
+							<span class="wooex-spinner" aria-hidden="true"></span>
+							<span class="wooex-review-loading-text">Running query&hellip;</span>
+						</div>
+					</div>
 				</div>
 
 			</div>

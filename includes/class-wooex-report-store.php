@@ -135,6 +135,13 @@ class Wooex_Report_Store {
 				'product_cat_ids' => [],
 				'product_tag_ids' => [],
 				'parent_post_ids' => [],
+				// Gravity Forms columns, as `form_id:field_id`. Not filters,
+				// but carried here because every path that builds a file
+				// already passes `filters`; see Wooex_Data_Gravity_Forms.
+				// Empty for a report saved before 0.19.0, which is what keeps
+				// its file the same shape until someone ticks a field.
+				'form_fields'         => [],
+				'form_fields_offered' => [],
 			],
 			'schedule'         => [
 				'frequency'    => 'daily',

@@ -45,7 +45,34 @@ ZIP="$OUT_DIR/${SLUG}-v${VERSION}.zip"
 rm -f "$ZIP"
 
 cd "$PARENT"
+
+# Libraries in vendor/ ship their own test suites, docs and tool configs,
+# which nothing on a site ever runs. phpoffice/wmf alone added ~400 KB of
+# tests to 0.19.1. Each is excluded by its exact path at the top of its
+# package (vendor/<vendor>/<package>/<item>), found with find at that depth,
+# because zip's * matches across slashes: a plain "vendor/*/*/tests/*" would
+# also drop a tests/ or docs/ folder that a library keeps inside its real
+# code. LICENSE and README files stay. Keep in step with .distignore.
+VENDOR_EXCLUDES=()
+while IFS= read -r item; do
+  if [ -d "$item" ]; then
+    VENDOR_EXCLUDES+=( -x "$item/*" )
+  else
+    VENDOR_EXCLUDES+=( -x "$item" )
+  fi
+done < <(
+  find "$SLUG/vendor" -mindepth 3 -maxdepth 3 \( \
+    -name tests -o -name Tests -o -name docs -o -name .github \
+    -o -name 'phpunit.xml*' -o -name 'phpstan*' -o -name '.php-cs-fixer*' \
+    -o -name 'psalm*' -o -name 'infection*' -o -name properdocs.yml \
+    -o -name .editorconfig -o -name .gitattributes -o -name .gitignore \
+  \) 2>/dev/null
+)
+
+# "${arr[@]+...}" because macOS ships bash 3.2, where an empty array under
+# set -u is an "unbound variable" error.
 zip -r -X "$ZIP" "$SLUG" \
+  ${VENDOR_EXCLUDES[@]+"${VENDOR_EXCLUDES[@]}"} \
   -x "$SLUG/docs/*" \
   -x "$SLUG/CLAUDE.md" \
   -x "$SLUG/tests/*" \

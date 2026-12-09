@@ -22,3 +22,20 @@
 /.claude
 /.phpunit.cache
 /.phpunit.result.cache
+
+# Libraries' own test suites, docs and tool configs, at the top of each
+# package only (vendor/<vendor>/<package>/<item>). Nothing on a site runs
+# them. Keep in step with VENDOR_EXCLUDES in bin/build.sh.
+/vendor/*/*/tests
+/vendor/*/*/Tests
+/vendor/*/*/docs
+/vendor/*/*/.github
+/vendor/*/*/phpunit.xml*
+/vendor/*/*/phpstan*
+/vendor/*/*/.php-cs-fixer*
+/vendor/*/*/psalm*
+/vendor/*/*/infection*
+/vendor/*/*/properdocs.yml
+/vendor/*/*/.editorconfig
+/vendor/*/*/.gitattributes
+/vendor/*/*/.gitignore

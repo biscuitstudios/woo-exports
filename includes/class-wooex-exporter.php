@@ -208,9 +208,9 @@ class Wooex_Exporter {
 			return true;
 		}
 
-		fputcsv( $handle, array_map( [ self::class, 'safe_cell' ], array_keys( $rows[0] ) ) );
+		fputcsv( $handle, array_map( [ self::class, 'safe_cell' ], array_keys( $rows[0] ) ), ',', '"', '' );
 		foreach ( $rows as $row ) {
-			fputcsv( $handle, array_map( [ self::class, 'safe_cell' ], array_values( $row ) ) );
+			fputcsv( $handle, array_map( [ self::class, 'safe_cell' ], array_values( $row ) ), ',', '"', '' );
 		}
 		fclose( $handle );
 
